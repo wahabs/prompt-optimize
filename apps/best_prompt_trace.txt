@@ -1,0 +1,42 @@
+Authoritative APPS prompt trace for the retained step-5 run.
+
+Decision:
+- Authoritative top-level prompt: `apps/best_prompt.txt`, copied from `apps/run_scaled_step5/best_prompt.txt`.
+- `apps/run_scaled_step5/result.json` contains only candidate `0`, so GEPA did not accept any non-seed proposal.
+- The retained top-level prompt therefore matches the APPS seed prompt exactly.
+- Authoritative top-line scores come from `apps/run_scaled_step5/fresh_recheck_summary.json`:
+  - seed baseline: validation_accuracy=0.4583333333333333, test_accuracy=0.36666666666666664
+  - retained `apps/best_prompt.txt` recheck: validation_accuracy=0.5833333333333334, test_accuracy=0.36666666666666664
+- Because both rows use the same prompt text and the test accuracy is unchanged, we treat the validation bump as evaluation noise rather than prompt improvement.
+
+Command:
+HF_HOME=$PWD/.cache/huggingface HF_DATASETS_CACHE=$PWD/.cache/huggingface/datasets \
+INSPECT_TRACE_FILE=$PWD/.cache/inspect_ai/traces/apps_scaled_step5.trace.log \
+PYTHONUNBUFFERED=1 .venv/bin/python apps/main.py \
+  --train-limit 16 \
+  --validation-limit 24 \
+  --test-limit 30 \
+  --max-metric-calls 96 \
+  --reflection-minibatch-size 6 \
+  --max-workers 2 \
+  --run-dir apps/run_scaled_step5
+
+Result:
+- Selected prompt is candidate 0 from `apps/run_scaled_step5/result.json`.
+- `total_metric_calls = 96` and `num_full_val_evals = 1`.
+- `apps/run_scaled_step5/candidates.json` contains only the seed-contract prompt.
+- `apps/run_scaled_step5/run_log.txt` shows six proposals; each lost on its subsample and was skipped.
+- `apps/run_scaled_step5/best_prompt.txt` matches both the retained top-level prompt and the seed prompt.
+
+Optimization trace excerpts:
+Iteration 0: Base program full valset score: 0.4583333333333333 over 24 / 24 examples
+Iteration 1: New subsample score 2.0 is not better than old score 3.0, skipping
+Iteration 2: New subsample score 2.0 is not better than old score 3.0, skipping
+Iteration 3: New subsample score 5.0 is not better than old score 5.0, skipping
+Iteration 4: New subsample score 2.0 is not better than old score 3.0, skipping
+Iteration 5: New subsample score 3.0 is not better than old score 4.0, skipping
+Iteration 6: New subsample score 2.0 is not better than old score 3.0, skipping
+
+Operational note:
+- APPS evaluation remained slow because each example required model generation plus Dockerized execution.
+- Changing train/validation/test limits changes which APPS problem IDs land in each split unless explicit IDs are pinned.

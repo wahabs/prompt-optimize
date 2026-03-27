@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.jsonl
+*.tmp
+.cache/huggingface/
+.cache/inspect_ai/
+logs/*.eval
+.worktrees/

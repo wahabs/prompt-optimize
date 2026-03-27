@@ -1,0 +1,69 @@
+Authoritative AIME prompt trace for the promoted final scaled run.
+
+Retained artifacts:
+- Deliverable prompt: `aime/best_prompt.txt`
+- Deliverable trace: `aime/best_prompt_trace.txt`
+- This file preserves the command, top-level output lines, and key optimization excerpts needed to identify the selected prompt and reported scores.
+- The original `aime/run_final_scaled/` working directory was transient and is not retained in this repository.
+- No separate stderr-only artifact was retained alongside this summary.
+
+Decision:
+- Authoritative top-level prompt: `aime/best_prompt.txt`.
+- That prompt is candidate `3` from the final scaled AIME run.
+- Authoritative top-line scores:
+  - seed validation accuracy = `0.65`
+  - seed test accuracy = `0.5667`
+  - selected validation accuracy = `0.60`
+  - selected test accuracy = `0.5000`
+- This run completed successfully, but the selected prompt did not beat the seed prompt on the final fresh held-out test recheck.
+
+Command:
+.venv/bin/python aime/main.py \
+  --train-limit 20 \
+  --validation-limit 20 \
+  --test-limit 30 \
+  --max-metric-calls 80 \
+  --reflection-minibatch-size 4 \
+  --run-dir aime/run_final_scaled
+
+Top-level run output:
+Loaded AIME splits: train=20 val=20 test=30
+Task model: openai/gpt-4.1-mini
+Reflection model: openai/gpt-5
+Run dir: aime/run_final_scaled
+Generation config: {'temperature': 0.0, 'seed': 0}
+Seed validation accuracy: 0.6500
+Seed test accuracy: 0.5667
+[aime 2026-03-27T01:32:05] optimize_anything:start
+Selected candidate index: 3
+Selected prompt matches seed: False
+Selected validation accuracy (GEPA): 0.6000
+Selected test accuracy: 0.5000
+Saved best prompt to: /Users/wahabsheikh/other/metr-worktest-0/aime/best_prompt.txt
+Saved result metadata to: aime/run_final_scaled/result.json
+Saved selection report to: aime/run_final_scaled/selection_report.json
+
+Optimization trace excerpts:
+Iteration 0: Base program full valset score: 0.5 over 20 / 20 examples
+Iteration 1: Selected program 0 score: 0.5
+Iteration 1: Proposed new text for current_candidate: You are a careful competition mathematician for AIME-style problems.
+Iteration 1: New subsample score 2.0 is better than old score 1.0. Continue to full eval and add to candidate pool.
+Iteration 1: New program candidate index: 1
+Iteration 2: Selected program 0 score: 0.5
+Iteration 2: Proposed new text for current_candidate: You are a careful AIME competition mathematician.
+Iteration 2: New subsample score 2.0 is better than old score 1.0. Continue to full eval and add to candidate pool.
+Iteration 2: New program candidate index: 2
+Iteration 3: Selected program 2 score: 0.55
+Iteration 3: Proposed new text for current_candidate: You are a careful AIME competition mathematician.
+Iteration 3: New subsample score 4.0 is better than old score 2.0. Continue to full eval and add to candidate pool.
+Iteration 3: New program candidate index: 3
+
+Final run facts:
+- Total metric calls: `92`
+- Number of full validation evaluations: `4`
+- Runtime was on the order of ten hours wall-clock in this environment once seed baselines, GEPA search, and the final 30-problem held-out recheck were included.
+
+Operational note:
+The original run also produced transient work artifacts under `aime/run_final_scaled/` (fitness cache,
+checkpoint, and generated best-output directories). Those artifacts were used to confirm the final selected
+prompt and scores, but are not required for the top-level deliverable.
