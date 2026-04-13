@@ -32,19 +32,23 @@ def make_gepa_evaluator(
             debug_log=debug_log,
         )
     )
+
     task_dataset_setter = task_dataset_setter or _default_task_dataset_setter
 
     def evaluate(candidate_prompt: str, example: Any) -> tuple[float, dict[str, Any]]:
         dataset_example = spec.coerce_example(example) if spec.coerce_example else example
         task = spec.make_prompted_task(candidate_prompt)
         task = task_dataset_setter(task, [dataset_example])
+
         _emit_debug_log(
             debug_log,
             "inspect_eval_runner:start",
             task=spec.name,
             sample_id=_sample_identifier(dataset_example),
         )
+
         logs = inspect_eval_runner(task, model_name=model_name)
+
         _emit_debug_log(
             debug_log,
             "inspect_eval_runner:done",
@@ -57,6 +61,7 @@ def make_gepa_evaluator(
 
         eval_log = logs[0]
         samples = getattr(eval_log, "samples", None) or []
+
         if not samples:
             return 0.0, {
                 "task": spec.name,
@@ -76,6 +81,7 @@ def make_gepa_evaluator(
         sample_log = samples[0]
         score_name, score = _first_score(sample_log)
         numeric_score = _coerce_score(score.value)
+
         side_info = {
             "task": spec.name,
             "model": model_name,
@@ -90,8 +96,10 @@ def make_gepa_evaluator(
             "score_metadata": getattr(score, "metadata", None),
             "error": getattr(sample_log, "error", None),
         }
+
         if spec.build_feedback:
             side_info.update(spec.build_feedback(sample_log, example))
+
         return numeric_score, side_info
 
     return evaluate
@@ -113,6 +121,7 @@ def _default_inspect_eval_runner(
 
     # Slow single-sample Inspect calls can look hung unless we mark the boundary.
     _emit_debug_log(debug_log, "inspect_lock:wait", model=model_name)
+
     with _INSPECT_LOCK:
         _emit_debug_log(debug_log, "inspect_lock:acquired", model=model_name)
         _emit_debug_log(debug_log, "inspect_eval:start", model=model_name)

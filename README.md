@@ -74,6 +74,56 @@ apps/
   main.py            # GEPA optimization entrypoint
 ```
 
+## Codebase Walkthrough
+
+### Core architecture (`common/`)
+
+#### `common/specs.py` — The contract
+Defines three dataclasses that every task adapter must work with:
+- **`TaskSpec`** — the central interface. Each task provides: a name, a factory that creates an Inspect task given a system prompt (`make_prompted_task`), dataset splits, and optional hooks for feedback and example coercion.
+- **`DatasetSplit`** — holds train/validation/test example lists.
+- **`RunConfig`** — shared CLI config (models, limits, seed prompt).
+
+#### `common/bridge.py` — The GEPA↔Inspect glue (most critical file)
+`make_gepa_evaluator()` is the heart of the system. It returns a function with the signature GEPA expects: `(candidate_prompt, example) -> (score, side_info)`. For each call it:
+1. Creates an Inspect task with the candidate system prompt injected
+2. Replaces the dataset with a single example via `task_with()`
+3. Runs `inspect_ai.eval()` behind a **threading lock** (Inspect doesn't support concurrent evals)
+4. Extracts a numeric score and structured side-info for GEPA's reflection model
+
+Key detail: `_coerce_score()` handles converting Inspect's various score formats (booleans, symbolic strings like `"C"`/`"I"`, floats) into a uniform `float`. The whole evaluator is dependency-injectable for testing.
+
+#### `common/optimization.py` — Utilities
+Two small helpers: `limit_examples()` for slicing datasets, `mean_score()` for averaging an evaluator across examples.
+
+### Task adapters
+
+#### `aime/aime_task.py` — Custom Inspect task (built from scratch)
+- Loads AIME problems from HuggingFace (`AI-MO/aimo-validation-aime` for train/val, `MathArena/aime_2025` for test)
+- Implements a custom scorer that normalizes answers (strips `\boxed{}`, extracts integers) and does exact match
+- `make_aime_spec()` wires everything into a `TaskSpec`
+- Feeds reference solutions into GEPA side-info so the reflection model can reason about why answers are wrong
+
+#### `apps/promptable_apps.py` — Wrapper around existing task
+- **Wraps** the stock `inspect_evals.apps` task rather than reimplementing it
+- Swaps the hardcoded system prompt for a parameterized one
+- Subsamples the large APPS dataset into manageable train/val/test slices
+
+### Entrypoints (`aime/main.py`, `apps/main.py`)
+
+Both follow the same pattern:
+1. Parse CLI args and build a `RunConfig`
+2. Create the `TaskSpec` and GEPA evaluator via the bridge
+3. Optionally run a **seed baseline** (evaluate the starting prompt on val+test)
+4. Call `gepa.optimize_anything()` with the evaluator, dataset, and search config
+5. Save the best prompt and a selection/recheck report as JSON artifacts
+
+The search uses GPT-4.1-mini as the task model and GPT-5 as the reflection model. Both scripts support `--dry-run` for verification without spending API calls.
+
+### Key design insight
+
+The system is built around a clean separation: the **bridge** handles all Inspect mechanics generically, while **task adapters** are thin — they only need to define how to inject a prompt and what the dataset looks like. Adding a new benchmark means implementing one `TaskSpec`, not touching the bridge.
+
 ### Generic bridge (`common/`)
 
 The core of the integration is `make_gepa_evaluator()` in `bridge.py`. Given a `TaskSpec` and model name, it returns a function with the signature GEPA expects: `evaluate(candidate_prompt, example) -> (score, side_info)`. Internally it:

@@ -97,6 +97,7 @@ def build_selection_report(
 
 def main() -> int:
     args = parse_args()
+
     config = RunConfig(
         task_model=args.task_model,
         reflection_model=args.reflection_model,
@@ -139,6 +140,7 @@ def main() -> int:
 
     seed_validation: float | None = None
     seed_test: float | None = None
+
     if not args.skip_seed_eval:
         seed_validation = mean_score(evaluator, config.seed_prompt, validation_examples)
         seed_test = mean_score(evaluator, config.seed_prompt, test_examples)
@@ -148,6 +150,7 @@ def main() -> int:
         print("Skipping seed prompt baseline evaluation.")
 
     _progress_log("optimize_anything:start")
+    
     result = optimize_anything(
         seed_candidate=config.seed_prompt,
         evaluator=evaluator,
